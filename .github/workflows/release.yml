@@ -20,7 +20,7 @@ jobs:
     environment: 'npm'
     runs-on: ubuntu-latest
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
         id: release
         if: ${{ github.ref_name == 'main' || endsWith(github.ref_name, '.x.x') }}
         with:
@@ -29,14 +29,16 @@ jobs:
           token: '${{ secrets.GH_TOKEN }}'
       - name: Checkout
         if: ${{ steps.release.outputs.release_created }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
+          persist-credentials: false
       - name: Setup node
         if: ${{ steps.release.outputs.release_created }}
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: ${{ env.node_version }}
+          package-manager-cache: 'false'
       - name: Install
         if: ${{ steps.release.outputs.release_created }}
         run: npm ci
