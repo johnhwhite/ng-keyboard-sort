@@ -1,5 +1,12 @@
 # Changelog
 
+## [11.2.0](https://github.com/johnhwhite/ng-keyboard-sort/compare/v11.1.0...v11.2.0) (2026-12-12)
+
+
+### Features
+
+* **ng-keyboard-sort:** add Angular 22.3 support ([#205](https://github.com/johnhwhite/ng-keyboard-sort/issues/205)) ([dd1a1c7](https://github.com/johnhwhite/ng-keyboard-sort/commit/dd1a1c792b86e3528f03c320e999fc81d3e845af))
+
 ## [11.1.0](https://github.com/johnhwhite/ng-keyboard-sort/compare/v11.0.0...v11.1.0) (2026-10-04)
 
 
