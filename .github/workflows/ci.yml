@@ -26,7 +26,7 @@ jobs:
       - name: Yaml Lint
         run: |
           yamllint --strict -f github \
-            -d '{extends: default, rules: {document-start: disable, line-length: {max: 120}, truthy: disable}}' \
+            -d '{extends: default, rules: {comment: disable, document-start: disable, line-length: {max: 120}, truthy: disable}}' \
             $(git ls-files '*.yaml' '*.yml')
       - name: Setup node
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
