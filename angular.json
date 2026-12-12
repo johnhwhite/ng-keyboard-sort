@@ -6,20 +6,21 @@
     "ng-keyboard-sort": {
       "projectType": "library",
       "root": "libs/ng-keyboard-sort",
-      "sourceRoot": "libs/ng-keyboard-sort/src",
+      "sourceRoot": "libs/ng-keyboard-sort",
       "prefix": "kbd-sort",
       "architect": {
         "build": {
-          "builder": "@angular/build:ng-packagr",
+          "builder": "@angular/build:library",
           "options": {
-            "project": "libs/ng-keyboard-sort/ng-package.json"
+            "tsConfig": "libs/ng-keyboard-sort/tsconfig.lib.json",
+            "outputPath": "dist/ng-keyboard-sort"
           },
           "configurations": {
             "production": {
               "tsConfig": "libs/ng-keyboard-sort/tsconfig.lib.prod.json"
             },
             "development": {
-              "tsConfig": "libs/ng-keyboard-sort/tsconfig.lib.json"
+              "compilationMode": "full"
             }
           },
           "defaultConfiguration": "production"
