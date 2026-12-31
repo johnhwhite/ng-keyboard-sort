@@ -1,5 +1,21 @@
 # Changelog
 
+## [12.0.0](https://github.com/johnhwhite/ng-keyboard-sort/compare/v11.2.0...v12.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* **ng-keyboard-sort:** support modifier chord strings in kbdSortKeyOverrides ([#209](https://github.com/johnhwhite/ng-keyboard-sort/issues/209))
+
+### Features
+
+* **ng-keyboard-sort:** support modifier chord strings in kbdSortKeyOverrides ([#209](https://github.com/johnhwhite/ng-keyboard-sort/issues/209)) ([790bd81](https://github.com/johnhwhite/ng-keyboard-sort/commit/790bd8156fdeec93779fbff2119886258e9a1fba))
+
+
+### Bug Fixes
+
+* **ng-keyboard-sort:** clear item focus when focus moves outside the list ([#211](https://github.com/johnhwhite/ng-keyboard-sort/issues/211)) ([b227219](https://github.com/johnhwhite/ng-keyboard-sort/commit/b227219fabdf209f06135bebf5a4f69f962fe016))
+
 ## [11.2.0](https://github.com/johnhwhite/ng-keyboard-sort/compare/v11.1.0...v11.2.0) (2026-12-12)
 
 
