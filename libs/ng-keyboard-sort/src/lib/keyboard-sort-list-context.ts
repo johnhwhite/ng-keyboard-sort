@@ -17,6 +17,7 @@ export type KeyboardSortListHandle = Pick<
   | 'kbdSortListDescribedBy'
   | 'activeIndex'
   | 'hasPendingFocusRestore'
+  | 'cancelPendingFocusRestore'
   | 'deactivateAll'
   | 'focusItem'
   | 'focusPreviousItem'

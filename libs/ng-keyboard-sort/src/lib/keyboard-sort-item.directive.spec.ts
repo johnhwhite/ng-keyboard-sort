@@ -139,6 +139,17 @@ describe('ItemDirective', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       expect(item.activated()).toBe(false);
+      expect(item.focused()).toBe(false);
+      fixture.debugElement
+        .query(By.directive(KeyboardSortItemDirective))
+        .triggerEventHandler(
+          'keydown',
+          new KeyboardEvent('keydown', { key: 'Enter' })
+        );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item.activated()).toBe(false);
+      item.focus('keyboard');
       fixture.debugElement
         .query(By.directive(KeyboardSortItemDirective))
         .triggerEventHandler(
@@ -157,6 +168,7 @@ describe('ItemDirective', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       expect(item.activated()).toBe(false);
+      expect(item.focused()).toBe(true);
     } else {
       throw new Error();
     }
@@ -281,6 +293,7 @@ describe('ItemDirective', () => {
       kbdSortListDescribedBy: () => '',
       activeIndex: () => 0,
       hasPendingFocusRestore: () => true,
+      cancelPendingFocusRestore: () => undefined,
       deactivateAll: () => undefined,
       focusItem: () => undefined,
       focusPreviousItem: () => undefined,
@@ -312,9 +325,11 @@ describe('ItemDirective', () => {
   it('still treats a focusout to another element as real during a pending focus restore', async () => {
     setupTest({ activated: true });
     const item = component.item();
+    const listHandle = stubListHandle();
+    const cancelSpy = vi.spyOn(listHandle, 'cancelPendingFocusRestore');
     fixture.debugElement.injector
       .get(KeyboardSortListContext)
-      .list.set(stubListHandle());
+      .list.set(listHandle);
     const other = document.createElement('button');
 
     fixture.debugElement
@@ -324,6 +339,34 @@ describe('ItemDirective', () => {
     await fixture.whenStable();
 
     expect(item?.activated()).toBe(false);
+    expect(item?.focused()).toBe(false);
+    expect(cancelSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears both activated and focused when disabled', async () => {
+    setupTest();
+    const item = component.item();
+    item?.focus('keyboard');
+    fixture.detectChanges();
+    expect(item?.focused()).toBe(true);
+
+    component.disabled.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(item?.focused()).toBe(false);
+    expect(item?.activated()).toBe(false);
+
+    component.disabled.set(false);
+    fixture.detectChanges();
+    item?.activate();
+    fixture.detectChanges();
+    expect(item?.activated()).toBe(true);
+
+    component.disabled.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(item?.activated()).toBe(false);
+    expect(item?.focused()).toBe(false);
   });
 
   it('ignores modified keystrokes for unmodified bindings without preventing default', async () => {

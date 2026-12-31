@@ -870,4 +870,78 @@ describe('ListDirective', () => {
       expect(component.currentActive()).toBe(0);
     });
   });
+
+  describe('focus moving programmatically outside the list', () => {
+    it('clears focused and activated state when an outside button is focused programmatically', async () => {
+      const { fixture, component } = setupTest();
+      const outsideButton = fixture.nativeElement.querySelector(
+        'button'
+      ) as HTMLButtonElement;
+
+      component.list()?.activateItem(0);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(getItem(fixture, 0).activated()).toBe(true);
+      expect(getItem(fixture, 0).focused()).toBe(false);
+
+      outsideButton.focus();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(getItem(fixture, 0).activated()).toBe(false);
+      expect(getItem(fixture, 0).focused()).toBe(false);
+      expect(
+        getItem(fixture, 0).elementRef.nativeElement.classList.contains(
+          'kbd-sort-item-focused'
+        )
+      ).toBe(false);
+    });
+
+    it('clears stale focused state via document focusin fallback when focusout does not fire on the item', async () => {
+      const { fixture } = setupTest();
+      const outsideButton = fixture.nativeElement.querySelector(
+        'button'
+      ) as HTMLButtonElement;
+
+      // Simulate an item marked focused without holding native DOM focus
+      // (so focusing outside will not fire focusout on the item).
+      getItem(fixture, 1).focused.set(true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(getItem(fixture, 1).focused()).toBe(true);
+
+      outsideButton.focus();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(getItem(fixture, 1).focused()).toBe(false);
+      expect(
+        getItem(fixture, 1).elementRef.nativeElement.classList.contains(
+          'kbd-sort-item-focused'
+        )
+      ).toBe(false);
+    });
+
+    it('does not steal focus back after a reorder if focus moved to an outside button', async () => {
+      const { fixture, component } = setupTest();
+      const outsideButton = fixture.nativeElement.querySelector(
+        'button'
+      ) as HTMLButtonElement;
+
+      component.list()?.activateItem(0);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // Reorder queues #pendingFocusIndex; immediately focus outside before
+      // the restoration effect flushes.
+      component.list()?.moveItemDown(getItem(fixture, 0));
+      outsideButton.focus();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(outsideButton);
+      expect(component.items().some((item) => item.focused())).toBe(false);
+      expect(component.items().some((item) => item.activated())).toBe(false);
+    });
+  });
 });
