@@ -93,10 +93,11 @@ export function normalizeChord(chord: string): string | null {
   let shift = false;
 
   for (const part of modifierParts) {
-    const modifier = MODIFIER_ALIASES[part.trim().toLowerCase()];
-    if (!modifier) {
+    const alias = part.trim().toLowerCase();
+    if (!Object.prototype.hasOwnProperty.call(MODIFIER_ALIASES, alias)) {
       return null;
     }
+    const modifier = MODIFIER_ALIASES[alias];
     if (modifier === 'alt') {
       alt = true;
     } else if (modifier === 'ctrl') {
@@ -135,7 +136,12 @@ export function keyboardEventToChords(event: KeyboardEvent): string[] {
     normalizedKey
   );
 
-  if (event.altKey && event.code) {
+  if (
+    event.altKey &&
+    event.code &&
+    !ASCII_LETTER.test(normalizedKey) &&
+    !/^[0-9]$/.test(normalizedKey)
+  ) {
     const letterMatch = CODE_KEY_LETTER.exec(event.code);
     const digitMatch = letterMatch ? null : CODE_DIGIT.exec(event.code);
     const fallbackKey = letterMatch

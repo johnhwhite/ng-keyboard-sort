@@ -94,7 +94,8 @@ export class ExampleWithModifiersComponent {
       this.items().some((item) => item.activated());
 
       tooltips.forEach((tooltip, index) => {
-        if (alt && index === activeIndex) {
+        tooltip.disabled = !alt || index !== activeIndex;
+        if (!tooltip.disabled) {
           tooltip.show(0);
         } else {
           tooltip.hide(0);
