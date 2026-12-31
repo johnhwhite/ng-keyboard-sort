@@ -4,6 +4,7 @@ import {
   contentChildren,
   Directive,
   effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
@@ -33,6 +34,7 @@ import { KEYBOARD_SORT_A11Y_MESSAGES } from './keyboard-sort-a11y-messages';
 })
 export class KeyboardSortListDirective<T extends unknown[]> {
   readonly #doc = inject(DOCUMENT);
+  readonly #elementRef = inject(ElementRef<HTMLElement>);
   readonly #liveAnnouncer = inject(LiveAnnouncer);
   readonly #messages = inject(KEYBOARD_SORT_A11Y_MESSAGES);
   protected readonly items = contentChildren(KeyboardSortItemDirective);
@@ -190,6 +192,24 @@ export class KeyboardSortListDirective<T extends unknown[]> {
       this.#pendingFocusIndex.set(undefined);
       items[pending]?.focus('program');
     });
+    // Fallback cleanup when focus lands on an element outside this list
+    // without triggering an item's `focusout` (e.g. if an item's focused
+    // state was set without native DOM focus, or its node was detached).
+    effect((onCleanup) => {
+      const onFocusIn = (event: FocusEvent): void => {
+        if (!event.composedPath().includes(this.#elementRef.nativeElement)) {
+          this.#pendingFocusIndex.set(undefined);
+          this.items().forEach((item) => {
+            item.activated.set(false);
+            item.focused.set(false);
+          });
+        }
+      };
+      this.#doc.addEventListener('focusin', onFocusIn, true);
+      onCleanup(() => {
+        this.#doc.removeEventListener('focusin', onFocusIn, true);
+      });
+    });
   }
 
   /**
@@ -209,6 +229,15 @@ export class KeyboardSortListDirective<T extends unknown[]> {
    */
   public hasPendingFocusRestore(): boolean {
     return this.#pendingFocusIndex() !== undefined;
+  }
+
+  /**
+   * Cancels any queued post-reorder focus restoration (e.g. when focus
+   * genuinely moves elsewhere before the restoration effect runs).
+   * @internal
+   */
+  public cancelPendingFocusRestore(): void {
+    this.#pendingFocusIndex.set(undefined);
   }
 
   public deactivateAll(except?: number): void {

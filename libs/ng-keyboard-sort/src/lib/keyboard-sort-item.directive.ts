@@ -66,7 +66,14 @@ export class KeyboardSortItemDirective implements FocusableOption {
   /**
    * @internal
    */
-  public readonly focused = linkedSignal<boolean>(() => !this.activated());
+  public readonly focused = linkedSignal<boolean, boolean>({
+    source: this.activated,
+    computation: (activated, previous) =>
+      activated
+        ? false
+        : (previous?.value ?? false) ||
+          this.elementRef.nativeElement.matches(':focus-within'),
+  });
   public readonly kbdSortItemDisabled = model<boolean>(false);
   /**
    * Accessible label announced when this item is grabbed, moved, or
@@ -230,10 +237,10 @@ export class KeyboardSortItemDirective implements FocusableOption {
   });
 
   constructor() {
-    this.focused.set(false);
     effect(() => {
       if (this.isDisabled()) {
         this.deactivate();
+        this.focused.set(false);
       }
     });
     effect(() => {
@@ -275,9 +282,11 @@ export class KeyboardSortItemDirective implements FocusableOption {
       // effect of Angular's DOM reconciliation, not a real focus-out.
       return;
     }
+    this.#list()?.cancelPendingFocusRestore();
     if (this.activated()) {
       this.deactivate();
-    } else if (this.focused()) {
+    }
+    if (this.focused()) {
       this.focused.set(false);
     }
   }
