@@ -69,7 +69,10 @@ export class KeyboardSortItemDirective implements FocusableOption {
   public readonly focused = linkedSignal<boolean, boolean>({
     source: this.activated,
     computation: (activated, previous) =>
-      activated ? false : (previous?.value ?? false),
+      activated
+        ? false
+        : (previous?.value ?? false) ||
+          this.elementRef.nativeElement.matches(':focus-within'),
   });
   public readonly kbdSortItemDisabled = model<boolean>(false);
   /**

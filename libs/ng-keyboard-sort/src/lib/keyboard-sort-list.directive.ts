@@ -196,12 +196,8 @@ export class KeyboardSortListDirective<T extends unknown[]> {
     // without triggering an item's `focusout` (e.g. if an item's focused
     // state was set without native DOM focus, or its node was detached).
     effect((onCleanup) => {
-      if (!this.#activatedItem() && !this.#focusedItem()) {
-        return;
-      }
       const onFocusIn = (event: FocusEvent): void => {
-        const target = event.target as Node | null;
-        if (target && !this.#elementRef.nativeElement.contains(target)) {
+        if (!event.composedPath().includes(this.#elementRef.nativeElement)) {
           this.#pendingFocusIndex.set(undefined);
           this.items().forEach((item) => {
             item.activated.set(false);
