@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { KeyboardSortListFixtureComponent } from './fixtures/keyboard-sort-list-fixture.component';
 import { KeyboardSortItemDirective } from './keyboard-sort-item.directive';
 import { KeyboardSortListEmptyFixtureComponent } from './fixtures/keyboard-sort-list-empty-fixture.component';
+import { KeyboardSortKeysInterface } from './keyboard-sort-keys.interface';
 import { signal } from '@angular/core';
 
 describe('ListDirective', () => {
@@ -21,6 +22,7 @@ describe('ListDirective', () => {
       data: string[] | undefined;
       direction: 'horizontal' | 'vertical';
       disabled: boolean;
+      keyOverrides: Partial<KeyboardSortKeysInterface>;
     }> = {}
   ): {
     fixture: ComponentFixture<KeyboardSortListFixtureComponent>;
@@ -746,5 +748,126 @@ describe('ListDirective', () => {
         position: signal(1),
       } as unknown as KeyboardSortItemDirective)
     ).toBe(false);
+  });
+
+  describe('chord key overrides and exact modifier matching', () => {
+    it('matches chord overrides only when exact modifiers are pressed', () => {
+      const { fixture, component } = setupTest({
+        keyOverrides: {
+          Toggle: ['Ctrl+Shift+Space'],
+          MoveDown: ['Alt+ArrowRight'],
+          MoveUp: ['Alt+ArrowLeft'],
+        },
+      });
+      component.list()?.focusFirstItem();
+      fixture.detectChanges();
+
+      const item0 = () =>
+        fixture.debugElement.queryAll(
+          By.directive(KeyboardSortItemDirective)
+        )[0];
+
+      // Missing modifier does not toggle and does not preventDefault
+      const missingMod = new KeyboardEvent('keydown', {
+        key: ' ',
+        ctrlKey: true,
+        cancelable: true,
+      });
+      const preventMissing = vi.spyOn(missingMod, 'preventDefault');
+      item0().triggerEventHandler('keydown', missingMod);
+      fixture.detectChanges();
+      expect(component.currentActive()).toBe(-1);
+      expect(preventMissing).not.toHaveBeenCalled();
+
+      // Extra modifier does not toggle
+      const extraMod = new KeyboardEvent('keydown', {
+        key: ' ',
+        ctrlKey: true,
+        shiftKey: true,
+        altKey: true,
+        cancelable: true,
+      });
+      item0().triggerEventHandler('keydown', extraMod);
+      fixture.detectChanges();
+      expect(component.currentActive()).toBe(-1);
+
+      // Exact chord toggles activation
+      item0().triggerEventHandler(
+        'keydown',
+        new KeyboardEvent('keydown', {
+          key: ' ',
+          ctrlKey: true,
+          shiftKey: true,
+        })
+      );
+      fixture.detectChanges();
+      expect(component.currentActive()).toBe(0);
+
+      // Unmodified ArrowRight does not move item when Alt+ArrowRight is required
+      item0().triggerEventHandler(
+        'keydown',
+        new KeyboardEvent('keydown', { key: 'ArrowRight' })
+      );
+      fixture.detectChanges();
+      expect(component.data()).toEqual(['Item 1', 'Item 2', 'Item 3']);
+
+      // Exact Alt+ArrowRight moves item down
+      item0().triggerEventHandler(
+        'keydown',
+        new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true })
+      );
+      fixture.detectChanges();
+      expect(component.data()).toEqual(['Item 2', 'Item 1', 'Item 3']);
+    });
+
+    it('matches Caps Lock uppercase letter as unmodified while rejecting Shift+letter', () => {
+      const { fixture, component } = setupTest();
+      component.list()?.focusFirstItem();
+      fixture.detectChanges();
+
+      const item0 = () =>
+        fixture.debugElement.queryAll(
+          By.directive(KeyboardSortItemDirective)
+        )[0];
+
+      // Shift+d should not match unmodified 'd'
+      item0().triggerEventHandler(
+        'keydown',
+        new KeyboardEvent('keydown', { key: 'D', shiftKey: true })
+      );
+      fixture.detectChanges();
+      expect(component.currentFocus()).toBe(0);
+
+      // Caps Lock 'D' (shiftKey: false) still matches unmodified 'd'
+      item0().triggerEventHandler(
+        'keydown',
+        new KeyboardEvent('keydown', { key: 'D', shiftKey: false })
+      );
+      fixture.detectChanges();
+      expect(component.currentFocus()).toBe(1);
+    });
+
+    it('supports macOS Option+letter chords via event.code fallback', () => {
+      const { fixture, component } = setupTest({
+        keyOverrides: {
+          PickUp: ['Alt+e'],
+        },
+      });
+      component.list()?.focusFirstItem();
+      fixture.detectChanges();
+
+      fixture.debugElement
+        .queryAll(By.directive(KeyboardSortItemDirective))[0]
+        .triggerEventHandler(
+          'keydown',
+          new KeyboardEvent('keydown', {
+            key: 'Dead',
+            code: 'KeyE',
+            altKey: true,
+          })
+        );
+      fixture.detectChanges();
+      expect(component.currentActive()).toBe(0);
+    });
   });
 });

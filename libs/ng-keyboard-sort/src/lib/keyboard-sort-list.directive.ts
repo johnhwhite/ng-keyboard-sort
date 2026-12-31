@@ -40,7 +40,13 @@ export class KeyboardSortListDirective<T extends unknown[]> {
   /**
    * Override the default keyboard shortcuts.
    *
-   * By default, the following keyboard shortcuts are used:
+   * Each action accepts an array of `KeyboardEvent.key` values or chord
+   * strings using `+`-separated modifiers (`Alt`/`Option`, `Control`/`Ctrl`,
+   * `Meta`/`Cmd`/`Command`, `Shift`), such as `'Alt+ArrowUp'` or
+   * `'Ctrl+Shift+Space'`. Matching requires the exact modifiers listed, so
+   * unmodified bindings will not fire when a modifier key is held.
+   *
+   * By default, the following unmodified keyboard shortcuts are used:
    *  - Toggle: Space or Enter
    *  - Stop and remove focus: Escape
    *

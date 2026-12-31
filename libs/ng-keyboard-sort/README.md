@@ -40,8 +40,11 @@ Point `[kbdSortListDescribedBy]` at an element (that you render) describing the
 keyboard controls; it's reflected as `aria-describedby` on every item:
 
 ```html
-<p id="sort-instructions">Press space to pick up an item, arrow keys to move it, and space again to drop it.</p>
-<ul kbdSortList [kbdSortListDescribedBy]="'sort-instructions'" ...>
+<p id="sort-instructions">
+  Press space to pick up an item, arrow keys to move it, and space again to drop
+  it.
+</p>
+<ul kbdSortList [kbdSortListDescribedBy]="'sort-instructions'" ...></ul>
 ```
 
 Items must be direct children of the `kbdSortList` element — `kbdSortItem`

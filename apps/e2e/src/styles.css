@@ -9,14 +9,33 @@
   --page-background-dark: oklch(38% 2% 100deg);
   --page-color-dark: oklch(78% 16% 104deg);
 
-  --highlight-color: color-mix(in oklch, var(--page-background) 96%, var(--page-color) 4%);
-  --highlight-shadow: color-mix(in oklch, var(--page-background) 93%, var(--page-color) 7%);
+  --highlight-color: color-mix(
+    in oklch,
+    var(--page-background) 96%,
+    var(--page-color) 4%
+  );
+  --highlight-shadow: color-mix(
+    in oklch,
+    var(--page-background) 93%,
+    var(--page-color) 7%
+  );
+
+  --mat-tooltip-container-color: var(--nav-background);
+  --mat-tooltip-supporting-text-color: var(--nav-color-light);
+  --mat-tooltip-container-shape: 4px;
+  --mat-tooltip-supporting-text-size: 0.8rem;
+  --mat-tooltip-supporting-text-line-height: 1.3;
+  --mat-tooltip-supporting-text-font: inherit;
+  --mat-tooltip-supporting-text-weight: 500;
 }
 
 html:not(:has(app-root.theme-light), :has(app-root.theme-dark)) {
   color-scheme: light dark;
   --nav-color: light-dark(var(--nav-color-light), var(--nav-color-dark));
-  --page-background: light-dark(var(--page-background-light), var(--page-background-dark));
+  --page-background: light-dark(
+    var(--page-background-light),
+    var(--page-background-dark)
+  );
   --page-color: light-dark(var(--page-color-light), var(--page-color-dark));
 }
 
