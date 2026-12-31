@@ -1,0 +1,52 @@
+<h1>Keyboard Sort Example With Modifiers</h1>
+<p id="modifier-sort-instructions">
+  The planets start in alphabetical order. Sort them by distance from the Sun
+  using <kbd>Alt</kbd> (or <kbd>Option</kbd> on macOS) with the keyboard sort
+  commands. Hold <kbd>Alt</kbd> at any time to reveal shortcut hint tooltips on
+  the current planet.
+</p>
+
+<div class="toolbar">
+  <button type="button" class="start" (click)="list.focus()">
+    Focus planet list
+  </button>
+  <button type="button" (click)="resetOrder()">Reset to alphabetical</button>
+  <span class="modifier-status" [class.modifier-active]="altPressed()">
+    <kbd>Alt</kbd> {{ altPressed() ? 'held — hints visible' : 'for hints' }}
+  </span>
+</div>
+
+@if (isInOrbitalOrder()) {
+  <p class="solved-banner" role="status">
+    Orbital order complete: Mercury through Neptune!
+  </p>
+}
+
+<ul
+  #list
+  cdkDropList
+  (cdkDropListDropped)="drop($event)"
+  kbdSortList
+  cdkDropListOrientation="vertical"
+  kbdSortListOrientation="vertical"
+  aria-describedby="modifier-sort-instructions"
+  [kbdSortKeyOverrides]="keyOverrides"
+  [cdkDropListData]="planets()"
+  [(kbdSortListData)]="planets">
+  @for (planet of planets(); track planet.name; let i = $index) {
+    <li
+      #sortItem="kbdSortItem"
+      cdkDrag
+      cdkDragLockAxis="y"
+      [kbdSortItem]="i"
+      [kbdSortItemLabel]="planet.name"
+      [matTooltip]="tooltipFor(sortItem)"
+      matTooltipPosition="right">
+      <span class="symbol" aria-hidden="true">{{ planet.symbol }}</span>
+      <span class="name">{{ planet.name }}</span>
+      <span class="distance">{{ planet.distanceAu }}</span>
+      <span class="state-indicator" *kbdSortKeyboardSortItemIfActive>↕️</span>
+      <span class="state-indicator" *kbdSortKeyboardSortItemIfFocused>⋯</span>
+    </li>
+  }
+</ul>

@@ -17,6 +17,7 @@ import { KeyboardSortHandleDirective } from './keyboard-sort-handle.directive';
 import { KeyboardSortListContext } from './keyboard-sort-list-context';
 import { FocusableOption, FocusOrigin } from '@angular/cdk/a11y';
 import { KeyboardSortKeysInterface } from './keyboard-sort-keys.interface';
+import { keyboardEventToChords, normalizeChord } from './keyboard-sort-chord';
 
 type KeyboardSortAction = keyof KeyboardSortKeysInterface;
 
@@ -195,19 +196,19 @@ export class KeyboardSortItemDirective implements FocusableOption {
       return keys;
     }
     if (kbdSortListOrientation === 'vertical') {
-      keys.MoveUp.push('ArrowUp', 'W', 'w');
-      keys.MoveDown.push('ArrowDown', 'S', 's');
+      keys.MoveUp.push('ArrowUp', 'w');
+      keys.MoveDown.push('ArrowDown', 's');
       keys.MoveStart.push('PageUp');
       keys.MoveEnd.push('PageDown');
-      keys.PickUp.push('E', 'e');
-      keys.PutDown.push('X', 'x');
+      keys.PickUp.push('e');
+      keys.PutDown.push('x');
     } else {
-      keys.MoveUp.push('ArrowLeft', 'A', 'a');
-      keys.MoveDown.push('ArrowRight', 'D', 'd');
+      keys.MoveUp.push('ArrowLeft', 'a');
+      keys.MoveDown.push('ArrowRight', 'd');
       keys.MoveStart.push('Home');
       keys.MoveEnd.push('End');
-      keys.PickUp.push('ArrowUp', 'W', 'w', 'E', 'e');
-      keys.PutDown.push('ArrowDown', 'S', 's', 'X', 'x');
+      keys.PickUp.push('ArrowUp', 'w', 'e');
+      keys.PutDown.push('ArrowDown', 's', 'x');
     }
     return {
       ...keys,
@@ -219,8 +220,9 @@ export class KeyboardSortItemDirective implements FocusableOption {
     const map = new Map<string, KeyboardSortAction>();
     for (const action of ACTION_PRIORITY) {
       for (const key of keys[action]) {
-        if (!map.has(key)) {
-          map.set(key, action);
+        const normalized = normalizeChord(key);
+        if (normalized && !map.has(normalized)) {
+          map.set(normalized, action);
         }
       }
     }
@@ -301,7 +303,14 @@ export class KeyboardSortItemDirective implements FocusableOption {
     if (this.isDisabled() || (!this.activated() && !this.focused())) {
       return;
     }
-    const action = this.#keyActionMap().get($event.key);
+    const keyActionMap = this.#keyActionMap();
+    let action: KeyboardSortAction | undefined;
+    for (const chord of keyboardEventToChords($event)) {
+      action = keyActionMap.get(chord);
+      if (action) {
+        break;
+      }
+    }
     if (!action) {
       return;
     }

@@ -12,5 +12,11 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./example-with-handles/example-with-handles.component'),
   },
+  {
+    path: 'example-with-modifiers',
+    title: 'Example with modifiers',
+    loadComponent: () =>
+      import('./example-with-modifiers/example-with-modifiers.component'),
+  },
   { path: '', redirectTo: 'example', pathMatch: 'full' },
 ];

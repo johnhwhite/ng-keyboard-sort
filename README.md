@@ -23,6 +23,12 @@ Either `horizontal` or `vertical`.
 
 Whether the list is disabled.
 
+#### Input: kbdSortKeyOverrides
+
+Override the default keyboard shortcuts for any action (`Toggle`, `PickUp`, `PutDown`, `MoveUp`, `MoveDown`, `MoveStart`, `MoveEnd`). Each action accepts an array of `KeyboardEvent.key` values or chord strings combining modifiers with `+` (e.g. `'Alt+ArrowUp'`, `'Ctrl+Shift+Space'`).
+
+Supported modifiers (case-insensitive, order-independent): `Alt` / `Option`, `Control` / `Ctrl`, `Meta` / `Cmd` / `Command`, and `Shift`. `'Space'` is accepted as an alias for `' '`. Matching requires the exact modifiers listed, so unmodified bindings do not match when a modifier key is held.
+
 ### kbdSortItem
 
 ### kbdSortHandle

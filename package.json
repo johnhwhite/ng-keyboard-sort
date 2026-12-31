@@ -50,6 +50,7 @@
     "@angular/compiler-cli": "22.3.3",
     "@angular/language-service": "22.3.3",
     "@angular/localize": "22.3.3",
+    "@angular/material": "^22.3.3",
     "@axe-core/playwright": "^4.14.1",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-angular": "^21.3.0",

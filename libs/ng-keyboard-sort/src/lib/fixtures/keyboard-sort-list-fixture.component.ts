@@ -11,6 +11,7 @@ import { KeyboardSortListDirective } from '../keyboard-sort-list.directive';
 import { KeyboardSortItemIfFocusedDirective } from '../keyboard-sort-item-if-focused.directive';
 import { KeyboardSortItemIfActiveDirective } from '../keyboard-sort-item-if-active.directive';
 import { KeyboardSortEventDrop } from '../keyboard-sort-event-drop';
+import { KeyboardSortKeysInterface } from '../keyboard-sort-keys.interface';
 
 @Component({
   imports: [
@@ -26,6 +27,7 @@ import { KeyboardSortEventDrop } from '../keyboard-sort-event-drop';
       [(kbdSortListData)]="data"
       [kbdSortListOrientation]="direction()"
       [kbdSortListDisabled]="disabled()"
+      [kbdSortKeyOverrides]="keyOverrides()"
       (kbdSortDrop)="sortDrop($event)">
       @for (item of data() || []; track item; let i = $index) {
         <li [kbdSortItem]="i" [attr.id]="'item-' + i">
@@ -65,6 +67,8 @@ export class KeyboardSortListFixtureComponent {
   public direction = model<'horizontal' | 'vertical'>('horizontal');
 
   public disabled = model<boolean>(false);
+
+  public keyOverrides = model<Partial<KeyboardSortKeysInterface>>({});
 
   public drops: KeyboardSortEventDrop[] = [];
 

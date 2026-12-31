@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { KeyboardSortItemFixtureComponent } from './fixtures/keyboard-sort-item-fixture.component';
@@ -324,5 +324,30 @@ describe('ItemDirective', () => {
     await fixture.whenStable();
 
     expect(item?.activated()).toBe(false);
+  });
+
+  it('ignores modified keystrokes for unmodified bindings without preventing default', async () => {
+    setupTest();
+    const item = component.item();
+    item?.focus('keyboard');
+    fixture.detectChanges();
+
+    for (const init of [
+      { key: 'Enter', altKey: true },
+      { key: 'Enter', ctrlKey: true },
+      { key: 'Enter', metaKey: true },
+      { key: 'Enter', shiftKey: true },
+      { key: ' ', ctrlKey: true },
+    ]) {
+      const event = new KeyboardEvent('keydown', { ...init, cancelable: true });
+      const preventDefault = vi.spyOn(event, 'preventDefault');
+      const stopPropagation = vi.spyOn(event, 'stopPropagation');
+      fixture.debugElement
+        .query(By.directive(KeyboardSortItemDirective))
+        .triggerEventHandler('keydown', event);
+      expect(item?.activated()).toBe(false);
+      expect(preventDefault).not.toHaveBeenCalled();
+      expect(stopPropagation).not.toHaveBeenCalled();
+    }
   });
 });
