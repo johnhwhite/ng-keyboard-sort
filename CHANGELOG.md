@@ -5,7 +5,7 @@
 
 ### ⚠ BREAKING CHANGES
 
-* **ng-keyboard-sort:** support modifier chord strings in kbdSortKeyOverrides ([#209](https://github.com/johnhwhite/ng-keyboard-sort/issues/209))
+* **ng-keyboard-sort:** all key bindings now require exact modifier matching. Unmodified bindings, including the default shortcuts, no longer match while Alt, Ctrl, Meta, or Shift is held; add explicit modifier chords in `kbdSortKeyOverrides` where those combinations are required ([#209](https://github.com/johnhwhite/ng-keyboard-sort/issues/209))
 
 ### Features
 
