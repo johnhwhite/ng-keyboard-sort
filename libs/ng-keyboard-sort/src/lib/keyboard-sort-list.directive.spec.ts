@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { Component, signal, viewChild } from '@angular/core';
+import { FocusMonitor } from '@angular/cdk/a11y';
+import { CdkDrag, CdkDragDrop, CdkDropList } from '@angular/cdk/drag-drop';
 import { KeyboardSortListFixtureComponent } from './fixtures/keyboard-sort-list-fixture.component';
 import { KeyboardSortItemDirective } from './keyboard-sort-item.directive';
+import { KeyboardSortListDirective } from './keyboard-sort-list.directive';
 import { KeyboardSortListEmptyFixtureComponent } from './fixtures/keyboard-sort-list-empty-fixture.component';
 import { KeyboardSortKeysInterface } from './keyboard-sort-keys.interface';
-import { signal } from '@angular/core';
 
 describe('ListDirective', () => {
   const getItem = (
@@ -942,6 +945,168 @@ describe('ListDirective', () => {
       expect(document.activeElement).toBe(outsideButton);
       expect(component.items().some((item) => item.focused())).toBe(false);
       expect(component.items().some((item) => item.activated())).toBe(false);
+    });
+  });
+
+  describe('no-op drop suppression, whitespace clicks, and CdkDropList sync', () => {
+    it('does not emit kbdSortDrop when an item is activated and deactivated without moving', async () => {
+      const { fixture, component } = setupTest();
+
+      component.list()?.activateItem(0);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      fixture.debugElement
+        .queryAll(By.directive(KeyboardSortItemDirective))[0]
+        .triggerEventHandler(
+          'keydown',
+          new KeyboardEvent('keydown', { key: 'Enter' })
+        );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(component.drops).toEqual([]);
+
+      component.list()?.activateItem(1);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      fixture.debugElement
+        .queryAll(By.directive(KeyboardSortItemDirective))[1]
+        .triggerEventHandler(
+          'keydown',
+          new KeyboardEvent('keydown', { key: 'Escape' })
+        );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(component.drops).toEqual([]);
+    });
+
+    it('does not emit kbdSortDrop when an item is moved and returned to its starting index', async () => {
+      const { fixture, component } = setupTest();
+
+      component.list()?.activateItem(0);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      component.list()?.moveItemDown(getItem(fixture, 0));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      component.list()?.moveItemUp(getItem(fixture, 1));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      component.list()?.deactivateAll();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(component.drops).toEqual([]);
+    });
+
+    it('updates roving activeIndex when an item receives mouse focus without setting focused', async () => {
+      const { fixture, component } = setupTest();
+      const focusMonitor = TestBed.inject(FocusMonitor);
+
+      focusMonitor.focusVia(
+        getItem(fixture, 2).elementRef.nativeElement,
+        'mouse'
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.list()?.activeIndex()).toBe(2);
+      expect(getItem(fixture, 2).focused()).toBe(false);
+    });
+
+    it('ignores direct mouse focus on the list host element while preserving programmatic list.focus()', async () => {
+      const { fixture, component } = setupTest();
+      const ul = fixture.nativeElement.querySelector('ul') as HTMLUListElement;
+
+      ul.dispatchEvent(
+        new MouseEvent('mousedown', { bubbles: true, buttons: 1, detail: 1 })
+      );
+      ul.focus();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(component.items().some((item) => item.focused())).toBe(false);
+
+      ul.blur();
+      ul.focus();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(getItem(fixture, 0).focused()).toBe(true);
+    });
+
+    it('syncs activeIndex when a co-located CdkDropList emits dropped inside container', async () => {
+      @Component({
+        template: `
+          <ul
+            cdkDropList
+            kbdSortList
+            [cdkDropListData]="items()"
+            [(kbdSortListData)]="items">
+            @for (item of items(); track item; let i = $index) {
+              <li cdkDrag [kbdSortItem]="i">{{ item }}</li>
+            }
+          </ul>
+        `,
+        imports: [
+          CdkDropList,
+          CdkDrag,
+          KeyboardSortListDirective,
+          KeyboardSortItemDirective,
+        ],
+      })
+      class CdkDropHostComponent {
+        public readonly items = signal(['A', 'B', 'C']);
+        public readonly dropList = viewChild(CdkDropList);
+        public readonly sortList = viewChild(KeyboardSortListDirective);
+      }
+
+      TestBed.configureTestingModule({
+        imports: [CdkDropHostComponent],
+      });
+      const fixture = TestBed.createComponent(CdkDropHostComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const dropList = fixture.componentInstance.dropList() as CdkDropList;
+      const sortList = fixture.componentInstance
+        .sortList() as KeyboardSortListDirective<string[]>;
+
+      expect(sortList.activeIndex()).toBe(0);
+
+      dropList.dropped.emit({
+        previousIndex: 0,
+        currentIndex: 2,
+        container: dropList,
+        previousContainer: dropList,
+        isPointerOverContainer: true,
+      } as CdkDragDrop<string[]>);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(sortList.activeIndex()).toBe(2);
+
+      // Dropped outside container should not change activeIndex
+      dropList.dropped.emit({
+        previousIndex: 2,
+        currentIndex: 0,
+        container: dropList,
+        previousContainer: dropList,
+        isPointerOverContainer: false,
+      } as CdkDragDrop<string[]>);
+      fixture.detectChanges();
+      expect(sortList.activeIndex()).toBe(2);
+
+      // No-op mouse drop (same index) should not change activeIndex
+      dropList.dropped.emit({
+        previousIndex: 1,
+        currentIndex: 1,
+        container: dropList,
+        previousContainer: dropList,
+        isPointerOverContainer: true,
+      } as CdkDragDrop<string[]>);
+      fixture.detectChanges();
+      expect(sortList.activeIndex()).toBe(2);
     });
   });
 });
