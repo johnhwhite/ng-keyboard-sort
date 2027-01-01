@@ -255,8 +255,8 @@ export class KeyboardSortItemDirective implements FocusableOption {
     const focusSub = this.#focusMonitor
       .monitor(this.elementRef, true)
       .subscribe((origin) => {
-        if (origin === null) {
-          if (this.#list()?.hasPendingFocusRestore()) {
+        if (origin === null || !this.#isSortTarget(this.#doc.activeElement)) {
+          if (origin === null && this.#list()?.hasPendingFocusRestore()) {
             return;
           }
           this.#focusOrigin.set(null);
@@ -295,6 +295,16 @@ export class KeyboardSortItemDirective implements FocusableOption {
   }
 
   /**
+   * @deprecated Focus is now managed via Angular CDK `FocusMonitor`.
+   * Kept as a compatibility shim; will be removed in the next major version.
+   */
+  public onFocus(): void {
+    if (!this.activated() && !this.isDisabled()) {
+      this.focused.set(true);
+    }
+  }
+
+  /**
    * Exits keyboard-focused/activated state when a real mouse or touch
    * interaction lands on an already-focused item (where native `focus` does
    * not re-fire, so `FocusMonitor` does not emit).
@@ -325,7 +335,8 @@ export class KeyboardSortItemDirective implements FocusableOption {
     const activeElement = this.#doc.activeElement;
     if (
       activeElement instanceof HTMLElement &&
-      this.elementRef.nativeElement.contains(activeElement)
+      this.elementRef.nativeElement.contains(activeElement) &&
+      this.#isSortTarget(activeElement)
     ) {
       this.#focusMonitor.focusVia(activeElement, origin);
       return;
@@ -340,7 +351,8 @@ export class KeyboardSortItemDirective implements FocusableOption {
     const relatedTarget = $event?.relatedTarget;
     if (
       relatedTarget instanceof Node &&
-      this.elementRef.nativeElement.contains(relatedTarget)
+      this.elementRef.nativeElement.contains(relatedTarget) &&
+      this.#isSortTarget(relatedTarget)
     ) {
       return;
     }
@@ -379,9 +391,8 @@ export class KeyboardSortItemDirective implements FocusableOption {
   public onKeydown($event: KeyboardEvent): void {
     if (
       this.isDisabled() ||
-      (!this.activated() &&
-        !this.focused() &&
-        !this.#canHandlePointerFocusedKeydown($event))
+      (!this.activated() && !this.#isSortTarget($event.target)) ||
+      (!this.activated() && !this.focused() && this.#focusOrigin() === null)
     ) {
       return;
     }
@@ -465,11 +476,7 @@ export class KeyboardSortItemDirective implements FocusableOption {
     return origin === 'keyboard' || origin === 'program';
   }
 
-  #canHandlePointerFocusedKeydown($event: KeyboardEvent): boolean {
-    if (this.#focusOrigin() === null) {
-      return false;
-    }
-    const target = $event.target;
+  #isSortTarget(target: EventTarget | null): boolean {
     if (!target || target === this.elementRef.nativeElement) {
       return true;
     }

@@ -1036,6 +1036,23 @@ describe('ListDirective', () => {
       expect(getItem(fixture, 0).focused()).toBe(true);
     });
 
+    it('does not leave a stale host-focus guard after a non-focusing pointer interaction on the list host', async () => {
+      const { fixture } = setupTest();
+      const ul = fixture.nativeElement.querySelector('ul') as HTMLUListElement;
+
+      // Simulate a pointerdown on <ul> padding that does not trigger focus (e.g. touch-scroll)
+      ul.dispatchEvent(
+        new MouseEvent('mousedown', { bubbles: true, buttons: 1, detail: 1 })
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      // A later programmatic list.focus() must still focus the active item
+      ul.focus();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(getItem(fixture, 0).focused()).toBe(true);
+    });
+
     it('syncs activeIndex when a co-located CdkDropList emits dropped inside container', async () => {
       @Component({
         template: `

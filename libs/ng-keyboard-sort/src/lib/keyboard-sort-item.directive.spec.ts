@@ -539,22 +539,69 @@ describe('ItemDirective', () => {
       expect(item?.focused()).toBe(true);
     });
 
-    it('does not steal focus from a non-handle focusable child when focus("program") is called', async () => {
+    it('does not steal focus from an already-focused handle when focus("program") is called', async () => {
+      setupTest({ showHandle: true });
+      const item = component.item();
+      const handleElement = fixture.nativeElement.querySelector(
+        '.example-handle'
+      ) as HTMLElement;
+
+      handleElement.focus();
+      expect(document.activeElement).toBe(handleElement);
+
+      item?.focus('program');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(handleElement);
+      expect(item?.focused()).toBe(true);
+    });
+
+    it('does not set focused or hijack keydown when keyboard focus lands on a non-handle interactive descendant', async () => {
       setupTest();
+      const item = component.item();
+      const el = item?.elementRef.nativeElement as HTMLElement;
+      const focusMonitor = TestBed.inject(FocusMonitor);
+      const button = document.createElement('button');
+      button.type = 'button';
+      el.appendChild(button);
+
+      focusMonitor.focusVia(button, 'keyboard');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.focused()).toBe(false);
+
+      const keydown = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+      });
+      const preventDefault = vi.spyOn(keydown, 'preventDefault');
+      button.dispatchEvent(keydown);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.activated()).toBe(false);
+      expect(preventDefault).not.toHaveBeenCalled();
+    });
+
+    it('clears focused when focus moves from a handle to a sibling interactive button', async () => {
+      setupTest({ showHandle: true });
       const item = component.item();
       const el = item?.elementRef.nativeElement as HTMLElement;
       const button = document.createElement('button');
       button.type = 'button';
       el.appendChild(button);
 
-      button.focus();
-      expect(document.activeElement).toBe(button);
-
-      item?.focus('program');
+      item?.focus('keyboard');
       fixture.detectChanges();
       await fixture.whenStable();
-      expect(document.activeElement).toBe(button);
       expect(item?.focused()).toBe(true);
+
+      fixture.debugElement
+        .query(By.directive(KeyboardSortItemDirective))
+        .triggerEventHandler('focusout', { relatedTarget: button });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.focused()).toBe(false);
     });
 
     it('does not set focused when a disabled item receives keyboard focus', async () => {

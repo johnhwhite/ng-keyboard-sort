@@ -118,6 +118,7 @@ export class KeyboardSortListDirective<T extends unknown[]> {
   #trackedActivatedItem: KeyboardSortItemDirective | undefined;
   #startingIndex: number | undefined;
   #ignoreNextHostFocus = false;
+  #ignoreHostFocusTimeoutId: ReturnType<typeof setTimeout> | undefined;
 
   readonly #enabledChange = linkedSignal({
     source: this.kbdSortListDisabled,
@@ -142,6 +143,11 @@ export class KeyboardSortListDirective<T extends unknown[]> {
       });
       this.#destroyRef.onDestroy(() => dropSub.unsubscribe());
     }
+    this.#destroyRef.onDestroy(() => {
+      if (this.#ignoreHostFocusTimeoutId !== undefined) {
+        clearTimeout(this.#ignoreHostFocusTimeoutId);
+      }
+    });
     effect(() => {
       const enabledChange = this.#enabledChange();
       const kbdSortListDisabled = this.kbdSortListDisabled();
@@ -250,6 +256,13 @@ export class KeyboardSortListDirective<T extends unknown[]> {
       (modality === 'mouse' || modality === 'touch')
     ) {
       this.#ignoreNextHostFocus = true;
+      if (this.#ignoreHostFocusTimeoutId !== undefined) {
+        clearTimeout(this.#ignoreHostFocusTimeoutId);
+      }
+      this.#ignoreHostFocusTimeoutId = setTimeout(() => {
+        this.#ignoreNextHostFocus = false;
+        this.#ignoreHostFocusTimeoutId = undefined;
+      });
     }
   }
 
@@ -261,6 +274,10 @@ export class KeyboardSortListDirective<T extends unknown[]> {
   public onFocus(): void {
     if (this.#ignoreNextHostFocus) {
       this.#ignoreNextHostFocus = false;
+      if (this.#ignoreHostFocusTimeoutId !== undefined) {
+        clearTimeout(this.#ignoreHostFocusTimeoutId);
+        this.#ignoreHostFocusTimeoutId = undefined;
+      }
       return;
     }
     this.#setActiveIndex(this.#activeIndex());
