@@ -1,5 +1,12 @@
 # Changelog
 
+## [12.0.1](https://github.com/johnhwhite/ng-keyboard-sort/compare/v12.0.0...v12.0.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **ng-keyboard-sort:** adopt FocusMonitor for modality-aware focus with mouse-to-keyboard handoff ([#212](https://github.com/johnhwhite/ng-keyboard-sort/issues/212)) ([0beeb0c](https://github.com/johnhwhite/ng-keyboard-sort/commit/0beeb0c68d0b18d17951d1d91a25767a08a3c4ae))
+
 ## [12.0.0](https://github.com/johnhwhite/ng-keyboard-sort/compare/v11.2.0...v12.0.0) (2026-12-31)
 
 
