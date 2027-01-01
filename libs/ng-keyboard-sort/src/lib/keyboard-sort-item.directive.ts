@@ -30,7 +30,7 @@ type KeyboardSortAction = keyof KeyboardSortKeysInterface;
 
 const TEXT_NODE = 3;
 const INTERACTIVE_DESCENDANT_SELECTOR =
-  'a[href], button, input, select, textarea, [contenteditable]';
+  'a[href], button, input, select, textarea, summary, [contenteditable]';
 
 /**
  * Resolution order when `kbdSortKeyOverrides` maps the same key to more
