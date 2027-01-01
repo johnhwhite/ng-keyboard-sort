@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { FocusMonitor } from '@angular/cdk/a11y';
 import { KeyboardSortItemFixtureComponent } from './fixtures/keyboard-sort-item-fixture.component';
 import { KeyboardSortItemDirective } from './keyboard-sort-item.directive';
 import {
@@ -294,6 +295,7 @@ describe('ItemDirective', () => {
       activeIndex: () => 0,
       hasPendingFocusRestore: () => true,
       cancelPendingFocusRestore: () => undefined,
+      syncActiveIndex: () => undefined,
       deactivateAll: () => undefined,
       focusItem: () => undefined,
       focusPreviousItem: () => undefined,
@@ -392,5 +394,179 @@ describe('ItemDirective', () => {
       expect(preventDefault).not.toHaveBeenCalled();
       expect(stopPropagation).not.toHaveBeenCalled();
     }
+  });
+
+  describe('FocusMonitor modality-aware focus and mouse-to-keyboard handoff', () => {
+    it('keeps visual focused state false on mouse and touch focus origins', async () => {
+      setupTest();
+      const item = component.item();
+      const el = item?.elementRef.nativeElement as HTMLElement;
+      const focusMonitor = TestBed.inject(FocusMonitor);
+
+      focusMonitor.focusVia(el, 'mouse');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.focused()).toBe(false);
+      expect(item?.activated()).toBe(false);
+
+      el.blur();
+      focusMonitor.focusVia(el, 'touch');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.focused()).toBe(false);
+      expect(item?.activated()).toBe(false);
+    });
+
+    it('responds visually to keyboard and program focus origins', async () => {
+      setupTest();
+      const item = component.item();
+      const el = item?.elementRef.nativeElement as HTMLElement;
+      const focusMonitor = TestBed.inject(FocusMonitor);
+
+      focusMonitor.focusVia(el, 'keyboard');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.focused()).toBe(true);
+
+      el.blur();
+      fixture.detectChanges();
+      expect(item?.focused()).toBe(false);
+
+      focusMonitor.focusVia(el, 'program');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.focused()).toBe(true);
+    });
+
+    it('allows mouse-focused item to activate via Enter (mouse-to-keyboard handoff)', async () => {
+      setupTest();
+      const item = component.item();
+      const el = item?.elementRef.nativeElement as HTMLElement;
+      const focusMonitor = TestBed.inject(FocusMonitor);
+
+      focusMonitor.focusVia(el, 'mouse');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.focused()).toBe(false);
+
+      el.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.activated()).toBe(true);
+    });
+
+    it('does not hijack keydown from a non-handle interactive child while mouse-focused', async () => {
+      setupTest();
+      const item = component.item();
+      const el = item?.elementRef.nativeElement as HTMLElement;
+      const focusMonitor = TestBed.inject(FocusMonitor);
+      const button = document.createElement('button');
+      button.type = 'button';
+      el.appendChild(button);
+
+      focusMonitor.focusVia(button, 'mouse');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      button.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.activated()).toBe(false);
+    });
+
+    it('clears activated and focused state on real mousedown while already focused/activated', async () => {
+      setupTest();
+      const item = component.item();
+      const el = item?.elementRef.nativeElement as HTMLElement;
+
+      item?.focus('keyboard');
+      item?.activate();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.activated()).toBe(true);
+
+      el.dispatchEvent(
+        new MouseEvent('mousedown', { bubbles: true, buttons: 1, detail: 1 })
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.activated()).toBe(false);
+      expect(item?.focused()).toBe(false);
+    });
+
+    it('keeps item focused when focus moves between item and its handle', async () => {
+      setupTest({ showHandle: true });
+      const item = component.item();
+      const handleElement = fixture.nativeElement.querySelector(
+        '.example-handle'
+      ) as HTMLElement;
+
+      item?.focus('keyboard');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.focused()).toBe(true);
+
+      fixture.debugElement
+        .query(By.directive(KeyboardSortItemDirective))
+        .triggerEventHandler('focusout', { relatedTarget: handleElement });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.focused()).toBe(true);
+    });
+
+    it('uses focusVia in focus("program") so programmatic focus after a real mouse interaction still registers as program', async () => {
+      setupTest();
+      const item = component.item();
+
+      document.body.dispatchEvent(
+        new MouseEvent('mousedown', { bubbles: true, buttons: 1, detail: 1 })
+      );
+      item?.focus('program');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.focused()).toBe(true);
+    });
+
+    it('does not steal focus from a non-handle focusable child when focus("program") is called', async () => {
+      setupTest();
+      const item = component.item();
+      const el = item?.elementRef.nativeElement as HTMLElement;
+      const button = document.createElement('button');
+      button.type = 'button';
+      el.appendChild(button);
+
+      button.focus();
+      expect(document.activeElement).toBe(button);
+
+      item?.focus('program');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(button);
+      expect(item?.focused()).toBe(true);
+    });
+
+    it('does not set focused when a disabled item receives keyboard focus', async () => {
+      setupTest({ disabled: true });
+      const item = component.item();
+      const el = item?.elementRef.nativeElement as HTMLElement;
+      const focusMonitor = TestBed.inject(FocusMonitor);
+
+      focusMonitor.focusVia(el, 'keyboard');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(item?.focused()).toBe(false);
+    });
   });
 });

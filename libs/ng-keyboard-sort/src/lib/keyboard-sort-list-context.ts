@@ -18,6 +18,7 @@ export type KeyboardSortListHandle = Pick<
   | 'activeIndex'
   | 'hasPendingFocusRestore'
   | 'cancelPendingFocusRestore'
+  | 'syncActiveIndex'
   | 'deactivateAll'
   | 'focusItem'
   | 'focusPreviousItem'

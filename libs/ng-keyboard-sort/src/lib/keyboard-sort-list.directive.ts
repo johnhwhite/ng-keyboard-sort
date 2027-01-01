@@ -240,6 +240,24 @@ export class KeyboardSortListDirective<T extends unknown[]> {
     this.#pendingFocusIndex.set(undefined);
   }
 
+  /**
+   * Keeps the roving tab stop in sync with the currently focused item
+   * (including mouse/touch focus) without altering DOM focus or visual
+   * keyboard-focus state.
+   * @internal
+   */
+  public syncActiveIndex(index: number): void {
+    if (this.kbdSortListDisabled()) {
+      return;
+    }
+    const items = this.items();
+    const item = items[index];
+    if (!item || item.isDisabled()) {
+      return;
+    }
+    this.#activeIndex.set(index);
+  }
+
   public deactivateAll(except?: number): void {
     this.items().forEach((item) => {
       const activate = item.position() === except;
