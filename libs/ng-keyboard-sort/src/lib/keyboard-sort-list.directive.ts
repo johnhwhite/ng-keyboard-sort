@@ -2,6 +2,7 @@ import {
   booleanAttribute,
   computed,
   contentChildren,
+  DestroyRef,
   Directive,
   effect,
   ElementRef,
@@ -14,8 +15,8 @@ import {
   untracked,
   DOCUMENT,
 } from '@angular/core';
-import { moveItemInArray } from '@angular/cdk/drag-drop';
-import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
+import { InputModalityDetector, LiveAnnouncer } from '@angular/cdk/a11y';
 import { KeyboardSortItemDirective } from './keyboard-sort-item.directive';
 import { KeyboardSortListContext } from './keyboard-sort-list-context';
 import { KeyboardSortEventDrop } from './keyboard-sort-event-drop';
@@ -28,6 +29,8 @@ import { KEYBOARD_SORT_A11Y_MESSAGES } from './keyboard-sort-a11y-messages';
   providers: [KeyboardSortListContext],
   host: {
     '[attr.tabindex]': '"-1"',
+    '(mousedown)': 'onHostPointerDown($event)',
+    '(touchstart)': 'onHostPointerDown($event)',
     '(focus)': 'onFocus()',
     '(keydown.escape)': 'deactivateAll()',
   },
@@ -36,6 +39,9 @@ export class KeyboardSortListDirective<T extends unknown[]> {
   readonly #doc = inject(DOCUMENT);
   readonly #elementRef = inject(ElementRef<HTMLElement>);
   readonly #liveAnnouncer = inject(LiveAnnouncer);
+  readonly #inputModalityDetector = inject(InputModalityDetector);
+  readonly #destroyRef = inject(DestroyRef);
+  readonly #cdkDropList = inject(CdkDropList, { optional: true, self: true });
   readonly #messages = inject(KEYBOARD_SORT_A11Y_MESSAGES);
   protected readonly items = contentChildren(KeyboardSortItemDirective);
 
@@ -111,6 +117,8 @@ export class KeyboardSortListDirective<T extends unknown[]> {
   );
   #trackedActivatedItem: KeyboardSortItemDirective | undefined;
   #startingIndex: number | undefined;
+  #ignoreNextHostFocus = false;
+  #ignoreHostFocusTimeoutId: ReturnType<typeof setTimeout> | undefined;
 
   readonly #enabledChange = linkedSignal({
     source: this.kbdSortListDisabled,
@@ -120,6 +128,26 @@ export class KeyboardSortListDirective<T extends unknown[]> {
 
   constructor() {
     inject(KeyboardSortListContext).list.set(this);
+    if (this.#cdkDropList) {
+      const dropSub = this.#cdkDropList.dropped.subscribe((event) => {
+        if (
+          event.container === event.previousContainer &&
+          event.isPointerOverContainer &&
+          event.previousIndex !== event.currentIndex &&
+          !this.kbdSortListDisabled() &&
+          event.currentIndex >= 0 &&
+          event.currentIndex < this.items().length
+        ) {
+          this.#activeIndex.set(event.currentIndex);
+        }
+      });
+      this.#destroyRef.onDestroy(() => dropSub.unsubscribe());
+    }
+    this.#destroyRef.onDestroy(() => {
+      if (this.#ignoreHostFocusTimeoutId !== undefined) {
+        clearTimeout(this.#ignoreHostFocusTimeoutId);
+      }
+    });
     effect(() => {
       const enabledChange = this.#enabledChange();
       const kbdSortListDisabled = this.kbdSortListDisabled();
@@ -157,14 +185,17 @@ export class KeyboardSortListDirective<T extends unknown[]> {
         !this.kbdSortListDisabled() &&
         !item.isDisabled()
       ) {
-        this.kbdSortDrop.emit({
-          previousIndex,
-          currentIndex: item.position(),
-        });
+        const currentIndex = item.position();
+        if (previousIndex !== currentIndex) {
+          this.kbdSortDrop.emit({
+            previousIndex,
+            currentIndex,
+          });
+        }
         this.#announce(
           this.#messages.dropped(
             item.label(),
-            item.position(),
+            currentIndex,
             this.items().length
           )
         );
@@ -213,11 +244,42 @@ export class KeyboardSortListDirective<T extends unknown[]> {
   }
 
   /**
+   * Tracks direct pointer clicks/taps on the list host itself (e.g. empty
+   * padding inside `<ul>`) so `onFocus()` does not treat them as programmatic
+   * `list.focus()` calls.
+   * @internal
+   */
+  public onHostPointerDown(event: Event): void {
+    const modality = this.#inputModalityDetector.mostRecentModality;
+    if (
+      event.target === this.#elementRef.nativeElement &&
+      (modality === 'mouse' || modality === 'touch')
+    ) {
+      this.#ignoreNextHostFocus = true;
+      if (this.#ignoreHostFocusTimeoutId !== undefined) {
+        clearTimeout(this.#ignoreHostFocusTimeoutId);
+      }
+      this.#ignoreHostFocusTimeoutId = setTimeout(() => {
+        this.#ignoreNextHostFocus = false;
+        this.#ignoreHostFocusTimeoutId = undefined;
+      });
+    }
+  }
+
+  /**
    * The host itself is never a stop in the natural tab order (only the
    * roving item is), but it stays focusable so a consumer can call
    * `list.focus()` to move keyboard focus straight into the list.
    */
   public onFocus(): void {
+    if (this.#ignoreNextHostFocus) {
+      this.#ignoreNextHostFocus = false;
+      if (this.#ignoreHostFocusTimeoutId !== undefined) {
+        clearTimeout(this.#ignoreHostFocusTimeoutId);
+        this.#ignoreHostFocusTimeoutId = undefined;
+      }
+      return;
+    }
     this.#setActiveIndex(this.#activeIndex());
   }
 
@@ -238,6 +300,24 @@ export class KeyboardSortListDirective<T extends unknown[]> {
    */
   public cancelPendingFocusRestore(): void {
     this.#pendingFocusIndex.set(undefined);
+  }
+
+  /**
+   * Keeps the roving tab stop in sync with the currently focused item
+   * (including mouse/touch focus) without altering DOM focus or visual
+   * keyboard-focus state.
+   * @internal
+   */
+  public syncActiveIndex(index: number): void {
+    if (this.kbdSortListDisabled()) {
+      return;
+    }
+    const items = this.items();
+    const item = items[index];
+    if (!item || item.isDisabled()) {
+      return;
+    }
+    this.#activeIndex.set(index);
   }
 
   public deactivateAll(except?: number): void {

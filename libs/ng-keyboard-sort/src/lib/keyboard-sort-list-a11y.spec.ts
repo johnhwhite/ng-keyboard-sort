@@ -187,4 +187,20 @@ describe('ListDirective a11y', () => {
     ]);
     expect(getItem(fixture, 1).activated()).toBe(true);
   });
+
+  it('still announces dropped when an item is deactivated without moving', async () => {
+    const { fixture, announce } = setupTest();
+    getItem(fixture, 0).activate();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentInstance.list()?.deactivateAll();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(announce).toEqual([
+      'Item 1. Grabbed. Position 1 of 3.',
+      'Item 1. Dropped. Final position 1 of 3.',
+    ]);
+  });
 });

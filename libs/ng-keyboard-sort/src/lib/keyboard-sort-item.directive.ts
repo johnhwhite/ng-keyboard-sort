@@ -1,6 +1,7 @@
 import {
   computed,
   contentChildren,
+  DestroyRef,
   Directive,
   DOCUMENT,
   effect,
@@ -12,16 +13,24 @@ import {
   model,
   numberAttribute,
   output,
+  signal,
 } from '@angular/core';
 import { KeyboardSortHandleDirective } from './keyboard-sort-handle.directive';
 import { KeyboardSortListContext } from './keyboard-sort-list-context';
-import { FocusableOption, FocusOrigin } from '@angular/cdk/a11y';
+import {
+  FocusableOption,
+  FocusMonitor,
+  FocusOrigin,
+  InputModalityDetector,
+} from '@angular/cdk/a11y';
 import { KeyboardSortKeysInterface } from './keyboard-sort-keys.interface';
 import { keyboardEventToChords, normalizeChord } from './keyboard-sort-chord';
 
 type KeyboardSortAction = keyof KeyboardSortKeysInterface;
 
 const TEXT_NODE = 3;
+const INTERACTIVE_DESCENDANT_SELECTOR =
+  'a[href], button, input, select, textarea, summary, [contenteditable]';
 
 /**
  * Resolution order when `kbdSortKeyOverrides` maps the same key to more
@@ -50,7 +59,8 @@ const ACTION_PRIORITY: readonly KeyboardSortAction[] = [
     '[attr.aria-disabled]': 'isDisabled() || null',
     '[attr.aria-describedby]': 'describedBy()',
     '[attr.aria-roledescription]': 'kbdSortItemRoleDescription() || null',
-    '(focus)': 'onFocus()',
+    '(mousedown)': 'onPointerDown()',
+    '(touchstart)': 'onPointerDown()',
     '(focusout)': 'onFocusOut($event)',
     '(keydown)': 'onKeydown($event)',
   },
@@ -63,16 +73,18 @@ export class KeyboardSortItemDirective implements FocusableOption {
     transform: numberAttribute,
   });
   public readonly activated = model<boolean>(false);
+  readonly #focusOrigin = signal<FocusOrigin>(null);
   /**
    * @internal
    */
   public readonly focused = linkedSignal<boolean, boolean>({
     source: this.activated,
     computation: (activated, previous) =>
-      activated
+      activated || this.isDisabled()
         ? false
         : (previous?.value ?? false) ||
-          this.elementRef.nativeElement.matches(':focus-within'),
+          (this.#isKeyboardOrProgramOrigin(this.#focusOrigin()) &&
+            this.elementRef.nativeElement.matches(':focus-within')),
   });
   public readonly kbdSortItemDisabled = model<boolean>(false);
   /**
@@ -188,6 +200,9 @@ export class KeyboardSortItemDirective implements FocusableOption {
 
   readonly #list = inject(KeyboardSortListContext).list;
   readonly #doc = inject(DOCUMENT);
+  readonly #focusMonitor = inject(FocusMonitor);
+  readonly #inputModalityDetector = inject(InputModalityDetector);
+  readonly #destroyRef = inject(DestroyRef);
   readonly #keyCombinations = computed<KeyboardSortKeysInterface>(() => {
     const kbdSortListOrientation = this.#list()?.kbdSortListOrientation();
     const keys: KeyboardSortKeysInterface = {
@@ -237,6 +252,36 @@ export class KeyboardSortItemDirective implements FocusableOption {
   });
 
   constructor() {
+    const focusSub = this.#focusMonitor
+      .monitor(this.elementRef, true)
+      .subscribe((origin) => {
+        if (origin === null || !this.#isSortTarget(this.#doc.activeElement)) {
+          if (origin === null && this.#list()?.hasPendingFocusRestore()) {
+            return;
+          }
+          this.#focusOrigin.set(null);
+          this.deactivate();
+          this.focused.set(false);
+          return;
+        }
+        this.#focusOrigin.set(origin);
+        if (this.isDisabled()) {
+          return;
+        }
+        this.#list()?.syncActiveIndex(this.position());
+        if (this.#isKeyboardOrProgramOrigin(origin)) {
+          if (!this.activated()) {
+            this.focused.set(true);
+          }
+        } else {
+          this.deactivate();
+          this.focused.set(false);
+        }
+      });
+    this.#destroyRef.onDestroy(() => {
+      focusSub.unsubscribe();
+      this.#focusMonitor.stopMonitoring(this.elementRef);
+    });
     effect(() => {
       if (this.isDisabled()) {
         this.deactivate();
@@ -250,39 +295,74 @@ export class KeyboardSortItemDirective implements FocusableOption {
   }
 
   /**
-   * Reacts to native focus landing on this item directly (e.g. sequential
-   * Tab navigation, which lands on whichever item is the current roving tab
-   * stop) without going through `focus()` below.
+   * @deprecated Focus is now managed via Angular CDK `FocusMonitor`.
+   * Kept as a compatibility shim; will be removed in the next major version.
    */
   public onFocus(): void {
-    if (!this.activated()) {
+    if (!this.activated() && !this.isDisabled()) {
       this.focused.set(true);
     }
   }
 
-  public focus(origin?: FocusOrigin): void {
-    if (['keyboard', 'program'].includes(origin || '')) {
-      if (!this.activated()) {
-        this.focused.set(true);
+  /**
+   * Exits keyboard-focused/activated state when a real mouse or touch
+   * interaction lands on an already-focused item (where native `focus` does
+   * not re-fire, so `FocusMonitor` does not emit).
+   * @internal
+   */
+  public onPointerDown(): void {
+    const modality = this.#inputModalityDetector.mostRecentModality;
+    if (modality === 'mouse' || modality === 'touch') {
+      this.#focusOrigin.set(modality);
+      if (!this.isDisabled()) {
+        this.#list()?.syncActiveIndex(this.position());
       }
-      if (!this.elementRef.nativeElement.matches(':focus-within')) {
-        const firstHandle = this.handles().slice().shift();
-        if (firstHandle) {
-          firstHandle.elementRef.nativeElement.focus();
-        } else {
-          this.elementRef.nativeElement.focus();
-        }
+      if (this.activated() || this.focused()) {
+        this.deactivate();
+        this.focused.set(false);
       }
     }
   }
 
+  public focus(origin?: FocusOrigin): void {
+    if (!this.#isKeyboardOrProgramOrigin(origin) || this.isDisabled()) {
+      return;
+    }
+    this.#focusOrigin.set(origin);
+    if (!this.activated()) {
+      this.focused.set(true);
+    }
+    const activeElement = this.#doc.activeElement;
+    if (
+      activeElement instanceof HTMLElement &&
+      this.elementRef.nativeElement.contains(activeElement) &&
+      this.#isSortTarget(activeElement)
+    ) {
+      this.#focusMonitor.focusVia(activeElement, origin);
+      return;
+    }
+    const target =
+      this.handles()[0]?.elementRef.nativeElement ??
+      this.elementRef.nativeElement;
+    this.#focusMonitor.focusVia(target, origin);
+  }
+
   public onFocusOut($event?: FocusEvent): void {
+    const relatedTarget = $event?.relatedTarget;
+    if (
+      relatedTarget instanceof Node &&
+      this.elementRef.nativeElement.contains(relatedTarget) &&
+      this.#isSortTarget(relatedTarget)
+    ) {
+      return;
+    }
     if (this.#isPendingFocusRestoreBlur($event)) {
       // The reorder this item just performed may have blurred it as a side
       // effect of Angular's DOM reconciliation, not a real focus-out.
       return;
     }
     this.#list()?.cancelPendingFocusRestore();
+    this.#focusOrigin.set(null);
     if (this.activated()) {
       this.deactivate();
     }
@@ -309,7 +389,11 @@ export class KeyboardSortItemDirective implements FocusableOption {
   }
 
   public onKeydown($event: KeyboardEvent): void {
-    if (this.isDisabled() || (!this.activated() && !this.focused())) {
+    if (
+      this.isDisabled() ||
+      (!this.activated() && !this.#isSortTarget($event.target)) ||
+      (!this.activated() && !this.focused() && this.#focusOrigin() === null)
+    ) {
       return;
     }
     const keyActionMap = this.#keyActionMap();
@@ -325,6 +409,9 @@ export class KeyboardSortItemDirective implements FocusableOption {
     }
     $event.preventDefault();
     $event.stopPropagation();
+    if (!this.#isKeyboardOrProgramOrigin(this.#focusOrigin())) {
+      this.#focusOrigin.set('keyboard');
+    }
     const activated = this.activated();
     switch (action) {
       case 'Toggle':
@@ -373,7 +460,7 @@ export class KeyboardSortItemDirective implements FocusableOption {
   }
 
   public toggleActivated() {
-    if (this.activated() || this.focused()) {
+    if (this.activated() || this.focused() || this.#focusOrigin() !== null) {
       if (this.activated()) {
         this.deactivate();
         this.focused.set(true);
@@ -381,6 +468,29 @@ export class KeyboardSortItemDirective implements FocusableOption {
         this.activate();
       }
     }
+  }
+
+  #isKeyboardOrProgramOrigin(
+    origin: FocusOrigin | undefined
+  ): origin is 'keyboard' | 'program' {
+    return origin === 'keyboard' || origin === 'program';
+  }
+
+  #isSortTarget(target: EventTarget | null): boolean {
+    if (!target || target === this.elementRef.nativeElement) {
+      return true;
+    }
+    if (!(target instanceof Element)) {
+      return false;
+    }
+    const handles = this.handles();
+    if (handles.length > 0) {
+      return handles.some((handle) =>
+        handle.elementRef.nativeElement.contains(target)
+      );
+    }
+    const interactive = target.closest(INTERACTIVE_DESCENDANT_SELECTOR);
+    return !interactive || interactive === this.elementRef.nativeElement;
   }
 
   public activate() {
